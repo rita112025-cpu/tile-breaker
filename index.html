@@ -8,7 +8,7 @@
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Noto+Serif+TC:wght@900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Noto+Serif+TC:wght@900&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{color-scheme:dark;--wall:#0d4644;--deep:#08302f;--line:#2b6f69;--ink:#fdf3dc;--soft:#b9d6cb;--sun:#ffc53d;--red:#e5482f;
 --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--serif:"Noto Serif TC","Songti TC","PMingLiU",serif}
@@ -84,7 +84,7 @@ aside p{margin:0;font-size:13px;color:var(--soft)}
 'use strict';
 const $=id=>document.getElementById(id);
 const W=480,H=640,CW=44,CH=24,BW=41,BH=21,OX=20,OY=52,PY=584,R=7,LINE=520,STEP=1/240;
-const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const calm=matchMedia('(prefers-reduced-motion:reduce)'),coarse=matchMedia('(pointer:coarse)');
 
 /* ---------- 關卡：每列 10 格 ----------
  a-f 一般花磚　T 青花磚(2下)　S 石磚(3下)　# 鐵窗(打不破)　* 鞭炮(炸周圍)　? 福磚(必掉道具)　. 空 */
@@ -198,9 +198,9 @@ function step(dt){
     if(G.bricks.some(b=>b.y+BH>LINE))return finish(false,'花磚壓到紅線了')}
   if(G.fx.gun&&(G.gunT-=dt)<=0){G.gunT=.34;for(const s of[-1,1])G.shots.push({x:G.px+s*(G.pw/2-8),y:PY-12});beep(900,.05,'square',.03,500)}
   for(const s of G.shots){s.y-=560*dt;const b=G.bricks.find(b=>!b.dead&&s.x>b.x&&s.x<b.x+BW&&s.y>b.y&&s.y<b.y+BH);if(b){hurt(b);s.y=-99}}
-  G.shots=G.shots.filter(s=>s.y>-20);
+  if(G.shots.length)G.shots=G.shots.filter(s=>s.y>-20);
   for(const d of G.drops){d.y+=135*dt;if(d.y>PY-12&&d.y<PY+22&&Math.abs(d.x-G.px)<G.pw/2+12){d.y=H+99;gain(d.k)}}
-  G.drops=G.drops.filter(d=>d.y<H+20);
+  if(G.drops.length)G.drops=G.drops.filter(d=>d.y<H+20);
   const v=speed()*dt;
   for(const b of G.balls){
     if(b.off!==null){if((b.held+=dt)>3){aim(b,b.off/(width()/2)*1.05);b.off=null;b.held=0}continue}
@@ -209,7 +209,7 @@ function step(dt){
     if(b.x<R){b.x=R;b.ux=Math.abs(b.ux)}if(b.x>W-R){b.x=W-R;b.ux=-Math.abs(b.ux)}
     if(b.y<R){b.y=R;b.uy=Math.abs(b.uy)}
     let best=null,bd=R*R,bx=0,by=0;
-    for(const k of G.bricks){if(k.dead)continue;const dx=b.x-Math.max(k.x,Math.min(b.x,k.x+BW)),dy=b.y-Math.max(k.y,Math.min(b.y,k.y+BH)),q=dx*dx+dy*dy;if(q<bd){bd=q;best=k;bx=dx;by=dy}}
+    for(const k of G.bricks){if(k.dead||k.y>b.y+R||k.y+BH<b.y-R||k.x>b.x+R||k.x+BW<b.x-R)continue;const dx=b.x-Math.max(k.x,Math.min(b.x,k.x+BW)),dy=b.y-Math.max(k.y,Math.min(b.y,k.y+BH)),q=dx*dx+dy*dy;if(q<bd){bd=q;best=k;bx=dx;by=dy}}
     if(best){
       if(!(G.fx.fire&&best.k!=='#')){
         if(!bx&&!by){bx=b.x-best.x-BW/2;by=(b.y-best.y-BH/2)*BW/BH}
@@ -223,9 +223,9 @@ function step(dt){
       beep(330,.06,'sine',.14)}
     if(G.net&&b.uy>0&&b.y>H-14){G.net=0;b.y=H-14;b.uy=-Math.abs(b.uy);beep(200,.2,'sine',.16,500)}
   }
-  G.balls=G.balls.filter(b=>b.y<H+R*2);
-  G.bricks=G.bricks.filter(b=>!b.dead);
-  if(G.mode==='stage'&&G.bricks.every(b=>b.k==='#'))return cleared();
+  if(G.balls.some(b=>b.y>=H+R*2))G.balls=G.balls.filter(b=>b.y<H+R*2);
+  if(G.bricks.some(b=>b.dead)){G.bricks=G.bricks.filter(b=>!b.dead);
+    if(G.mode==='stage'&&G.bricks.every(b=>b.k==='#'))return cleared()}
   if(!G.balls.length){G.lives--;beep(260,.5,'sawtooth',.12,70);if(G.lives<=0){G.lives=0;finish(false,'彈珠用完了')}else serve()}}
 function cleared(){
   G.bonus=300+G.lives*100;G.score+=G.bonus;[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.2),i*110));
@@ -266,7 +266,7 @@ function ui(){
     }else c.append(el('p',{textContent:'這次沒有進前 10 名'}));
     const from=G.mode==='stage'?G.start:1;
     c.append(el('div',{className:'row'},btn('again','再玩一局',()=>begin(G.mode,from),'go'),btn('home','主選單',menu)))}
-  hud(true)}
+  hud(true);dirty=true}
 let was='';
 function hud(f){const t=[G.score,G.lives,G.lv,G.mode].join();if(!f&&t===was)return;was=t;$('score').textContent=G.score.toLocaleString();$('lives').textContent=G.lives;
   $('where').textContent=G.mode==='stage'?`第 ${G.lv} 關 ${LEVELS[G.lv-1].n}`:`無盡　第 ${G.lv} 波`}
@@ -308,7 +308,7 @@ $('wipe').onclick=()=>{if(!wiping){wiping=1;$('wipe').textContent='確定清除�
 $('kit').append(...Object.values(KIT).map(([t,c,d])=>{const b=el('b',{textContent:t});b.style.background=c;return el('li',{},b,d)}));
 
 /* ---------- 繪圖 ---------- */
-const cv=$('cv'),x=cv.getContext('2d');let Z=1,art={},back;
+const cv=$('cv'),x=cv.getContext('2d');let Z=1,art={},back,dirty=true; // dirty：靜止畫面需要重畫一次
 const COL={a:['#e4573d','#ffd9a0'],b:['#f2b632','#b8442a'],c:['#2f9e74','#fbe9b7'],d:['#3a86c8','#fff1c9'],e:['#e98aa0','#fff4e2'],f:['#7ac4b4','#c5402c'],T:['#f4f2ea','#2456a6'],S:['#a9a496','#77705f'],'#':['#39433f','#8fa39a'],'*':['#cf2222','#ffc53d'],'?':['#ffc53d','#c22a1c']};
 function sheet(w,h,fn){const c=document.createElement('canvas');c.width=Math.ceil(w*Z);c.height=Math.ceil(h*Z);const g=c.getContext('2d');g.scale(Z,Z);fn(g);return c}
 const disc=(g,a,b,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(a,b,r,0,7);g.fill()};
@@ -339,7 +339,7 @@ function size(){
   const p=$('play'),h=p.clientHeight-$('hud').offsetHeight-14,s=Math.max(.3,Math.min((p.clientWidth-8)/W,h/H));
   const w=Math.floor(W*s),d=Math.min(3,devicePixelRatio||1);st.style.width=$('hud').style.width=w+8+'px';st.style.height=Math.floor(H*s)+4+'px';
   cv.width=Math.round(w*d);cv.height=Math.round(cv.width*H/W);Z=cv.width/W;paint()}
-function paint(){art={};back=sheet(W,H,scene)}
+function paint(){art={};back=sheet(W,H,scene);dirty=true}
 const face=b=>art[b.k+b.hp]??=sheet(BW,BH,g=>tile(g,b.k,b.hp));
 function bench(){
   const w=G.pw,l=G.px-w/2,t=PY;x.fillStyle='#0004';x.fillRect(l+6,t+24,w-4,4);
@@ -354,7 +354,8 @@ function marble(b){
   disc(x,b.x-2.3,b.y-2.8,1.8,'#fff')}
 const F='"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
 function draw(){
-  x.setTransform(Z,0,0,Z,0,0);x.drawImage(back,0,0,W,H);
+  x.setTransform(1,0,0,1,0,0);x.drawImage(back,0,0); // 1:1 貼上，避免每幀縮放整張背景
+  x.setTransform(Z,0,0,Z,0,0);
   if(shake>0)x.translate(rand(-shake,shake)/2,rand(-shake,shake)/2);
   if(G.mode==='endless'){x.strokeStyle='#e5482f';x.lineWidth=2;x.setLineDash([10,7]);x.beginPath();x.moveTo(0,LINE);x.lineTo(W,LINE);x.stroke();x.setLineDash([]);
     x.fillStyle='#0005';x.fillRect(0,0,W,5);x.fillStyle='#ffc53d';x.fillRect(0,0,W*Math.max(0,1-G.next/G.gap),5)}
@@ -370,7 +371,7 @@ function draw(){
   let i=0;for(const k in G.fx){const c=KIT[k],a=20+i++*30;disc(x,a,H-13,10,c[1]);x.strokeStyle='#fff';x.lineWidth=2.5;x.beginPath();x.arc(a,H-13,11,-1.57,-1.57+6.283*Math.min(1,G.fx[k]/c[3]));x.stroke();x.fillStyle='#fff';x.font='900 12px '+F;x.fillText(c[0],a,H-12)}
   const m=mult(Math.max(0,...G.balls.map(b=>b.combo)));
   if(m>1&&G.s==='play'){x.font='900 30px '+F;x.textAlign='right';x.lineWidth=6;x.strokeStyle='#06302f';x.strokeText('×'+m,W-14,28);x.fillStyle='#ffc53d';x.fillText('×'+m,W-14,28)}
-  if(G.s==='ready'){x.textAlign='center';x.font='900 22px '+F;x.lineWidth=6;x.strokeStyle='#06302f';const t=matchMedia('(pointer:coarse)').matches?'點一下發球':'按空白鍵或點一下發球';x.strokeText(t,W/2,470);x.fillStyle='#fdf3dc';x.fillText(t,W/2,470)}}
+  if(G.s==='ready'){x.textAlign='center';x.font='900 22px '+F;x.lineWidth=6;x.strokeStyle='#06302f';const t=coarse.matches?'點一下發球':'按空白鍵或點一下發球';x.strokeText(t,W/2,470);x.fillStyle='#fdf3dc';x.fillText(t,W/2,470)}}
 let last=0,acc=0;
 function frame(t){
   const dt=Math.min(.05,(t-last)/1000||0);last=t;
@@ -378,13 +379,16 @@ function frame(t){
   if(G.s!=='pause'){shake=Math.max(0,shake-dt*24);
     for(const p of bits){p.vy+=620*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.q+=dt*6;p.a-=dt*1.5}for(const p of pops){p.y-=34*dt;p.a-=dt*1.1}
     bits=bits.filter(p=>p.a>0);pops=pops.filter(p=>p.a>0)}
-  draw();requestAnimationFrame(frame)}
+  // 選單、暫停、結算時若沒有動畫就不重畫，省電
+  const moving=live()||(G.s!=='pause'&&(bits.length||pops.length||shake>0));
+  if(moving||dirty){dirty=moving;draw()}
+  requestAnimationFrame(frame)}
 
 /* ---------- 啟動 ---------- */
 function start(d){
   load();save(()=>{});$('mute').setAttribute('aria-pressed',S.mute);
   if(d?.G?.bricks&&d.G.s!=='menu'){G=d.G;tab=G.mode;if(G.s==='play'){G.was='play';G.s='pause'}ui();rank()}else menu();
-  const ro=new ResizeObserver(size);ro.observe($('play'));size();document.fonts?.ready.then(paint);requestAnimationFrame(frame)}
+  const ro=new ResizeObserver(size);ro.observe($('play'));size();document.fonts?.addEventListener?.('loadingdone',()=>{art={};dirty=true});requestAnimationFrame(frame)}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({G}));
 hot?.ready?hot.ready(start):start(hot?.data);
 </script>
